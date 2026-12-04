@@ -119,7 +119,3 @@ The churn endpoint scales to zero, so the first request after idle can take a fe
 - **Lockfiles** point at public PyPI and npm. If your `uv`/`bun` config uses a private mirror, the next local build rewrites the URLs. Run `PYPI_MIRROR=<url> NPM_MIRROR=<url> ./scripts/publicize_locks.sh` before committing.
 - **One app worker** (`--workers 1`) is deliberate. The LangGraph runner resumes pending runs on startup and must not double-execute them.
 - **Approver check.** `TC_REQUIRE_DIFFERENT_APPROVER` is `false` so one presenter can request and approve. Set it to `true` to enforce separation of duties.
-
-## License
-
-Released under the [DB license](LICENSE.md). See [NOTICE.md](NOTICE.md) and [DEPENDENCIES.md](DEPENDENCIES.md). Report security issues per [SECURITY.md](SECURITY.md).
