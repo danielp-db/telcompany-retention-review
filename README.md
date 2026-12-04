@@ -126,7 +126,3 @@ The churn endpoint scales to zero, so the first request after idle can take a fe
 - **Changing the UI.** Edit and rebuild on `main` (`apx build`), then copy the new `__dist__/` here.
 - **One app worker** (`--workers 1`) is deliberate. The LangGraph runner resumes pending runs on startup and must not double-execute them.
 - **Approver check.** `TC_REQUIRE_DIFFERENT_APPROVER` is `false` so one presenter can request and approve. Set it to `true` to enforce separation of duties.
-
-## License
-
-Released under the [DB license](LICENSE.md). See [NOTICE.md](NOTICE.md) and [DEPENDENCIES.md](DEPENDENCIES.md). Report security issues per [SECURITY.md](SECURITY.md).
