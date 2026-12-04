@@ -1,0 +1,63 @@
+[project]
+name = "telcompany-retention-review"
+dynamic = ["version"]
+description = "Telcompany Revenue Ops retention review (governed agentic workflow)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.119.0",
+    "pydantic-settings>=2.11.0",
+    "uvicorn>=0.37.0",
+    "databricks-sdk>=0.81.0",
+    "telcompany-core",
+    "langgraph>=1.0",
+    "langgraph-checkpoint-postgres>=3.0",
+    "databricks-langchain>=0.8",
+    "mlflow>=3.4",
+    "psycopg[binary]>=3.2",
+    "psycopg-pool>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    "ty>=0.0.12",
+]
+
+[tool.apx.metadata]
+app-name = "telcompany-retention-review"
+app-slug = "telcompany_retention_review"
+app-entrypoint = "telcompany_retention_review.backend.app:app"
+api-prefix = "/api"
+metadata-path = "src/telcompany_retention_review/_metadata.py"
+
+[tool.apx.ui]
+root = "src/telcompany_retention_review/ui"
+
+[tool.apx.ui.registries]
+"@animate-ui" = "https://animate-ui.com/r/{name}.json"
+"@ai-elements" = "https://registry.ai-sdk.dev/{name}.json"
+"@svgl" = "https://svgl.app/r/{name}.json"
+
+[build-system]
+requires = ["hatchling", "uv-dynamic-versioning>=0.7.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
+vcs = "git"
+fallback-version = "0.0.0"
+
+[tool.hatch.build.hooks.version]
+path = "src/telcompany_retention_review/_version.py"
+template = '''
+version = "{version}"
+'''
+
+[tool.hatch.build]
+artifacts = ["src/telcompany_retention_review/__dist__", "src/telcompany_retention_review/_metadata.py"]
+exclude = ["src/telcompany_retention_review/ui"]
+
+[tool.uv.sources]
+telcompany-core = { path = "../../libs/telcompany_core", editable = true }

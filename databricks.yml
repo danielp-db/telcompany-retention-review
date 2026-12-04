@@ -1,0 +1,80 @@
+bundle:
+  name: telcompany-service-team
+
+include:
+  - resources/*.yml
+  # Optional, gitignored: per-workspace overrides (host, profile, catalog). See local/README.md.
+  - local/*.yml
+
+# Two apx apps (React + FastAPI) live in ./apps. `scripts/build_app.sh` runs
+# `apx build` and vendors the shared telcompany_core wheel into each app's .build,
+# which is the app's source_code_path.
+sync:
+  include:
+    - apps/retention-review/.build
+    - apps/mock-salesforce/.build
+    - libs/telcompany_core/dist
+  exclude:
+    - apps/*/node_modules
+    - apps/*/.venv
+    - apps/*/src
+    - libs/telcompany_core/.venv
+    - docs
+
+artifacts:
+  telcompany_core:
+    type: whl
+    path: ./libs/telcompany_core
+    build: uv build --wheel
+  retention_review:
+    path: ./apps/retention-review
+    build: ../../scripts/build_app.sh
+  mock_salesforce:
+    path: ./apps/mock-salesforce
+    build: ../../scripts/build_app.sh
+
+variables:
+  catalog:
+    description: Target Unity Catalog.
+    default: telcompany
+  schema:
+    description: Databricks-side schema (usage features, model, policy docs, ops views).
+    default: service_team
+  sf_schema:
+    description: Mock Snowflake schema (managed Iceberg tables).
+    default: sf_service_team
+  warehouse_id:
+    description: SQL warehouse ID used by the apps, jobs and dashboard.
+  prefix:
+    description: Display-name prefix for bundle resources.
+    default: "[Telcompany]"
+  workspace_user:
+    description: Demo owner (CAN_MANAGE on apps, Lakebase owner). Defaults to the deploying user.
+    default: ${workspace.current_user.userName}
+  owner_role_id:
+    description: Lakebase role ID of the demo owner (owns the two Postgres databases), e.g. `jane-doe`.
+  manager_group:
+    default: service_team_manager
+  operator_group:
+    default: service_team_operator
+  writer_sp_app_id:
+    description: Application ID of SP telcompany-sf-writer (the one governed Salesforce writer identity).
+  lakebase_project:
+    default: telcompany-service-team
+  llm_endpoint:
+    default: databricks-claude-sonnet-5-5
+  churn_endpoint:
+    default: telcompany-churn
+  vs_endpoint:
+    description: Existing Vector Search endpoint that hosts the offer-policy index.
+  secret_scope:
+    default: telcompany_sf
+  experiment_path:
+    default: /Shared/telcompany-service-team
+
+targets:
+  dev:
+    # No `mode: development`: it would prefix UC schemas (dev_<user>_service_team); the spec requires
+    # schemas named service_team / sf_service_team. The MQO schedule is PAUSED explicitly in jobs.yml.
+    default: true
+    # Workspace comes from `-p <profile>` (or local/*.yml).

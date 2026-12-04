@@ -1,0 +1,132 @@
+# Setup (one-off, idempotent), scheduled MQO batch (shared writer), demo reset.
+resources:
+  jobs:
+    setup:
+      name: "${var.prefix} Setup Demo"
+      description: "Synthetic data (mock Snowflake Iceberg + Databricks usage features), churn model + endpoint, offer-policy index, Lakebase DDL, grants. Idempotent."
+      max_concurrent_runs: 1
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+        - {name: sf_schema, default: "${var.sf_schema}"}
+        - {name: warehouse_id, default: "${var.warehouse_id}"}
+        - {name: churn_endpoint, default: "${var.churn_endpoint}"}
+        - {name: vs_endpoint, default: "${var.vs_endpoint}"}
+        - {name: lakebase_endpoint, default: "${resources.postgres_projects.lakebase.name}/branches/production/endpoints/primary"}
+        - {name: writer_sp_app_id, default: "${var.writer_sp_app_id}"}
+        - {name: retention_app, default: "${resources.apps.retention_review.name}"}
+        - {name: mock_sf_app, default: "${resources.apps.mock_salesforce.name}"}
+        - {name: experiment_path, default: "${var.experiment_path}"}
+        - {name: manager_group, default: "${var.manager_group}"}
+        - {name: operator_group, default: "${var.operator_group}"}
+      environments:
+        - environment_key: setup
+          spec:
+            environment_version: "4"
+            dependencies:
+              - scikit-learn==1.5.2
+              - mlflow[databricks]>=3.4
+              - databricks-sdk>=0.81.0
+              - psycopg[binary]>=3.2
+              - psycopg-pool>=3.2
+              - ../libs/telcompany_core/dist/*.whl
+      tasks:
+        - task_key: synthetic_data
+          environment_key: setup
+          spark_python_task:
+            python_file: ../src/setup/01_synthetic_data.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--warehouse_id={{job.parameters.warehouse_id}}", "--churn_endpoint={{job.parameters.churn_endpoint}}", "--vs_endpoint={{job.parameters.vs_endpoint}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--writer_sp_app_id={{job.parameters.writer_sp_app_id}}", "--retention_app={{job.parameters.retention_app}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--experiment_path={{job.parameters.experiment_path}}", "--manager_group={{job.parameters.manager_group}}", "--operator_group={{job.parameters.operator_group}}"]
+        - task_key: train_register
+          depends_on: [{task_key: synthetic_data}]
+          environment_key: setup
+          spark_python_task:
+            python_file: ../src/setup/02_train_register.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--warehouse_id={{job.parameters.warehouse_id}}", "--churn_endpoint={{job.parameters.churn_endpoint}}", "--vs_endpoint={{job.parameters.vs_endpoint}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--writer_sp_app_id={{job.parameters.writer_sp_app_id}}", "--retention_app={{job.parameters.retention_app}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--experiment_path={{job.parameters.experiment_path}}", "--manager_group={{job.parameters.manager_group}}", "--operator_group={{job.parameters.operator_group}}"]
+        - task_key: offer_policy_index
+          depends_on: [{task_key: synthetic_data}]
+          environment_key: setup
+          spark_python_task:
+            python_file: ../src/setup/03_offer_policy_index.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--warehouse_id={{job.parameters.warehouse_id}}", "--churn_endpoint={{job.parameters.churn_endpoint}}", "--vs_endpoint={{job.parameters.vs_endpoint}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--writer_sp_app_id={{job.parameters.writer_sp_app_id}}", "--retention_app={{job.parameters.retention_app}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--experiment_path={{job.parameters.experiment_path}}", "--manager_group={{job.parameters.manager_group}}", "--operator_group={{job.parameters.operator_group}}"]
+        - task_key: lakebase_init
+          environment_key: setup
+          spark_python_task:
+            python_file: ../src/setup/04_lakebase_init.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--warehouse_id={{job.parameters.warehouse_id}}", "--churn_endpoint={{job.parameters.churn_endpoint}}", "--vs_endpoint={{job.parameters.vs_endpoint}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--writer_sp_app_id={{job.parameters.writer_sp_app_id}}", "--retention_app={{job.parameters.retention_app}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--experiment_path={{job.parameters.experiment_path}}", "--manager_group={{job.parameters.manager_group}}", "--operator_group={{job.parameters.operator_group}}"]
+        - task_key: grants
+          depends_on:
+            - {task_key: train_register}
+            - {task_key: offer_policy_index}
+            - {task_key: lakebase_init}
+          environment_key: setup
+          spark_python_task:
+            python_file: ../src/setup/05_grants.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--warehouse_id={{job.parameters.warehouse_id}}", "--churn_endpoint={{job.parameters.churn_endpoint}}", "--vs_endpoint={{job.parameters.vs_endpoint}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--writer_sp_app_id={{job.parameters.writer_sp_app_id}}", "--retention_app={{job.parameters.retention_app}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--experiment_path={{job.parameters.experiment_path}}", "--manager_group={{job.parameters.manager_group}}", "--operator_group={{job.parameters.operator_group}}"]
+
+    mqo_batch:
+      name: "${var.prefix} MQO Batch (scheduled, shared SF writer)"
+      description: "No human in the loop. Creates synthetic MQO__c records through the SAME governed Salesforce writer, service identity and audit trail as the interactive workflow. Skips prospects with an open MQO."
+      max_concurrent_runs: 1
+      run_as:
+        service_principal_name: ${var.writer_sp_app_id}
+      schedule:
+        quartz_cron_expression: "0 0 7 * * ?"
+        timezone_id: America/Chicago
+        pause_status: PAUSED
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+        - {name: secret_scope, default: "${var.secret_scope}"}
+        - {name: mock_sf_app, default: "${resources.apps.mock_salesforce.name}"}
+        - {name: lakebase_endpoint, default: "${resources.postgres_projects.lakebase.name}/branches/production/endpoints/primary"}
+        - {name: experiment_path, default: "${var.experiment_path}"}
+        - {name: batch_size, default: "20"}
+        - {name: job_run_id, default: "{{job.run_id}}"}
+        - {name: job_id, default: "{{job.id}}"}
+      environments:
+        - environment_key: mqo
+          spec:
+            environment_version: "4"
+            dependencies:
+              - mlflow[databricks]>=3.4
+              - databricks-sdk>=0.81.0
+              - psycopg[binary]>=3.2
+              - psycopg-pool>=3.2
+              - ../libs/telcompany_core/dist/*.whl
+      tasks:
+        - task_key: create_mqos
+          environment_key: mqo
+          spark_python_task:
+            python_file: ../jobs/mqo_batch.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--secret_scope={{job.parameters.secret_scope}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--experiment_path={{job.parameters.experiment_path}}", "--batch_size={{job.parameters.batch_size}}", "--job_run_id={{job.parameters.job_run_id}}", "--job_id={{job.parameters.job_id}}"]
+
+    reset:
+      name: "${var.prefix} Reset Demo"
+      description: "Clears runs, checkpoints, audit and mock Salesforce Tasks/MQOs, re-seeds open MQOs, regenerates dates relative to today."
+      max_concurrent_runs: 1
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+        - {name: sf_schema, default: "${var.sf_schema}"}
+        - {name: lakebase_endpoint, default: "${resources.postgres_projects.lakebase.name}/branches/production/endpoints/primary"}
+      environments:
+        - environment_key: reset
+          spec:
+            environment_version: "4"
+            dependencies:
+              - databricks-sdk>=0.81.0
+              - psycopg[binary]>=3.2
+              - psycopg-pool>=3.2
+              - ../libs/telcompany_core/dist/*.whl
+      tasks:
+        - task_key: regenerate_data
+          environment_key: reset
+          spark_python_task:
+            python_file: ../src/setup/01_synthetic_data.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}"]
+        - task_key: reset_state
+          depends_on: [{task_key: regenerate_data}]
+          environment_key: reset
+          spark_python_task:
+            python_file: ../src/setup/06_reset_state.py
+            parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--sf_schema={{job.parameters.sf_schema}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}"]

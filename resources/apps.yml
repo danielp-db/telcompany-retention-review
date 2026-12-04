@@ -1,0 +1,129 @@
+# Business-user app + mock Salesforce sandbox app.
+resources:
+  apps:
+    retention_review:
+      name: telcompany-retention-review
+      description: "Telcompany Revenue Ops retention review: governed agentic workflow with approvals, Salesforce write-back and operator view."
+      source_code_path: ../apps/retention-review/.build
+      user_api_scopes:
+        - sql:read   # any declared scope enables user authorization; the token also carries the default iam.current-user:read used for group checks
+      config:
+        # One worker: the LangGraph runner + resume-on-startup must not double-execute threads.
+        command: ["uvicorn", "telcompany_retention_review.backend.app:app", "--workers", "1"]
+        env:
+          - name: TC_CATALOG
+            value: ${var.catalog}
+          - name: TC_SCHEMA
+            value: ${var.schema}
+          - name: TC_SF_SCHEMA
+            value: ${var.sf_schema}
+          - name: TC_WAREHOUSE_ID
+            value: ${var.warehouse_id}
+          - name: TC_LLM_ENDPOINT
+            value: ${var.llm_endpoint}
+          - name: TC_CHURN_ENDPOINT
+            value: ${var.churn_endpoint}
+          - name: TC_VS_INDEX
+            value: ${var.catalog}.${var.schema}.offer_policy_index
+          - name: TC_MANAGER_GROUP
+            value: ${var.manager_group}
+          - name: TC_OPERATOR_GROUP
+            value: ${var.operator_group}
+          - name: TC_SECRET_SCOPE
+            value: ${var.secret_scope}
+          - name: TC_MOCK_SF_APP
+            value: telcompany-mock-salesforce
+          - name: TC_EXPERIMENT_PATH
+            value: ${var.experiment_path}
+          - name: TC_LAKEBASE_ENDPOINT
+            value: projects/${var.lakebase_project}/branches/production/endpoints/primary
+          - name: TC_PG_DATABASE
+            value: workflow_state
+          - name: TC_REQUIRE_DIFFERENT_APPROVER
+            value: "false"
+          - name: MLFLOW_TRACKING_URI
+            value: databricks
+          - name: TC_WRITER_CLIENT_ID
+            value_from: writer-client-id
+          - name: TC_WRITER_CLIENT_SECRET
+            value_from: writer-client-secret
+          - name: TC_SF_CLIENT_ID
+            value_from: sf-client-id
+          - name: TC_SF_CLIENT_SECRET
+            value_from: sf-client-secret
+      resources:
+        - name: warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: postgres
+          postgres:
+            branch: ${resources.postgres_projects.lakebase.name}/branches/production
+            database: ${resources.postgres_databases.pg_workflow_state.name}
+            permission: CAN_CONNECT_AND_CREATE
+        - name: writer-client-id
+          secret:
+            scope: ${var.secret_scope}
+            key: writer_client_id
+            permission: READ
+        - name: writer-client-secret
+          secret:
+            scope: ${var.secret_scope}
+            key: writer_client_secret
+            permission: READ
+        - name: sf-client-id
+          secret:
+            scope: ${var.secret_scope}
+            key: sf_client_id
+            permission: READ
+        - name: sf-client-secret
+          secret:
+            scope: ${var.secret_scope}
+            key: sf_client_secret
+            permission: READ
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.workspace_user}
+        - level: CAN_USE
+          group_name: ${var.manager_group}
+        - level: CAN_USE
+          group_name: ${var.operator_group}
+
+    mock_salesforce:
+      name: telcompany-mock-salesforce
+      description: "MOCK Salesforce sandbox: Salesforce-shaped REST API (Task, MQO__c, Prospect__c) on Lakebase + record browser."
+      source_code_path: ../apps/mock-salesforce/.build
+      config:
+        command: ["uvicorn", "telcompany_mock_salesforce.backend.app:app", "--workers", "2"]
+        env:
+          - name: TC_SECRET_SCOPE
+            value: ${var.secret_scope}
+          - name: TC_LAKEBASE_ENDPOINT
+            value: projects/${var.lakebase_project}/branches/production/endpoints/primary
+          - name: TC_PG_DATABASE
+            value: mock_salesforce
+          - name: TC_SF_CLIENT_ID
+            value_from: sf-client-id
+          - name: TC_SF_CLIENT_SECRET
+            value_from: sf-client-secret
+      resources:
+        - name: sf-client-id
+          secret:
+            scope: ${var.secret_scope}
+            key: sf_client_id
+            permission: READ
+        - name: sf-client-secret
+          secret:
+            scope: ${var.secret_scope}
+            key: sf_client_secret
+            permission: READ
+        - name: postgres
+          postgres:
+            branch: ${resources.postgres_projects.lakebase.name}/branches/production
+            database: ${resources.postgres_databases.pg_mock_salesforce.name}
+            permission: CAN_CONNECT_AND_CREATE
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.workspace_user}
+        - level: CAN_USE
+          service_principal_name: ${var.writer_sp_app_id}

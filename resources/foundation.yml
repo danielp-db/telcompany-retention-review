@@ -1,0 +1,65 @@
+# Unity Catalog schemas, docs volume, MLflow experiment, Lakebase project.
+# Secret scope ${var.secret_scope} is created by scripts/bootstrap.sh (keys must exist before apps bind them).
+resources:
+  schemas:
+    schema_service_team:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "Telcompany Service Team: usage features, churn model, offer policy, ops views (Databricks side)."
+    schema_sf_service_team:
+      catalog_name: ${var.catalog}
+      name: ${var.sf_schema}
+      comment: "MOCK Snowflake: contract, billing, disconnect-order tables as managed Iceberg. Read only via the SnowflakeClient adapter."
+
+  volumes:
+    docs:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.schema_service_team.name}
+      name: docs
+      comment: "Offer-policy documents retrieved by the drafting agent."
+
+  experiments:
+    st_experiment:
+      name: ${var.experiment_path}
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.workspace_user}
+
+  postgres_projects:
+    lakebase:
+      project_id: ${var.lakebase_project}
+      display_name: "Telcompany Service Team"
+      pg_version: 17
+      default_endpoint_settings:
+        autoscaling_limit_min_cu: 0.5
+        autoscaling_limit_max_cu: 2
+      permissions:
+        - level: CAN_MANAGE
+          user_name: ${var.workspace_user}
+        - level: CAN_USE
+          service_principal_name: ${resources.apps.retention_review.service_principal_client_id}
+        - level: CAN_USE
+          service_principal_name: ${resources.apps.mock_salesforce.service_principal_client_id}
+        - level: CAN_USE
+          service_principal_name: ${var.writer_sp_app_id}
+
+  postgres_databases:
+    pg_workflow_state:
+      parent: ${resources.postgres_projects.lakebase.name}/branches/production
+      database_id: workflow-state
+      postgres_database: workflow_state
+      role: ${resources.postgres_projects.lakebase.name}/branches/production/roles/${var.owner_role_id}
+    pg_mock_salesforce:
+      parent: ${resources.postgres_projects.lakebase.name}/branches/production
+      database_id: mock-salesforce
+      postgres_database: mock_salesforce
+      role: ${resources.postgres_projects.lakebase.name}/branches/production/roles/${var.owner_role_id}
+
+  postgres_roles:
+    sf_writer:
+      role_id: sp-${var.writer_sp_app_id}
+      parent: ${resources.postgres_projects.lakebase.name}/branches/production
+      postgres_role: ${var.writer_sp_app_id}
+      identity_type: SERVICE_PRINCIPAL
+      auth_method: LAKEBASE_OAUTH_V1
+

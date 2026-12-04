@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telcompany — Architecture (2 slides)</title>
+<script>document.documentElement.classList.add('js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --font-display: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+    --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --bg: #f2f6fa; --surface: #ffffff; --border: #d6e0ea; --border-bright: #818f9e;
+    --text: #0f1a26; --text-dim: #4d6074; --accent: #a34700; --accent-dim: rgba(163,71,0,.13);
+    --ok: #1c7443; --warn: #776300; --risk: #b0341e; --info: #145f99;
+    --node-top: var(--surface); --lift: rgb(18 22 20 / .12); --halo: 22%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1520; --surface: #132031; --border: #22324a; --border-bright: #596b87;
+      --text: #e3ecf5; --text-dim: #92a6bb; --accent: #ffb547; --accent-dim: rgba(255,181,71,.14);
+      --ok: #6fd3a0; --warn: #e8d36a; --risk: #ff7b6b; --info: #7cc0f0;
+      --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font-body); color: var(--text); background: var(--bg); overflow: hidden;
+         -webkit-font-smoothing: antialiased; font-kerning: normal; font-synthesis: none; }
+  ::selection { background: var(--accent-dim); }
+
+  /* ===== ENGINE ===== */
+  .deck { height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+  .slide {
+    height: 100dvh; scroll-snap-align: start; overflow: hidden; position: relative; isolation: isolate;
+    display: flex; flex-direction: column; justify-content: center; gap: clamp(16px, 2.5vh, 28px);
+    padding: clamp(40px, 7vh, 88px) clamp(32px, 8vw, 128px);
+    transition: opacity .6s cubic-bezier(.16,1,.3,1), transform .6s cubic-bezier(.16,1,.3,1);
+  }
+  .js .slide { opacity: 0; transform: translateY(32px); }
+  .slide.visible { opacity: 1; transform: none; }
+  .js .slide .reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s, transform .5s; }
+  .slide.visible .reveal { opacity: 1; transform: none; }
+  .slide.visible .reveal:nth-child(2) { transition-delay: .08s; }
+  .slide.visible .reveal:nth-child(3) { transition-delay: .16s; }
+  .slide.visible .reveal:nth-child(4) { transition-delay: .24s; }
+
+  /* ===== DELIVERY CHECK: reduced motion doubles as the fit test ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .deck { scroll-behavior: auto; }
+    .slide, .slide .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    .slide[data-slide-check] { outline: 4px solid var(--risk); outline-offset: -4px; }
+    .slide[data-slide-check="auto-fit"] { outline-color: var(--accent); }
+    .slide[data-slide-check]::after {
+      content: attr(data-slide-check-label); position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 20; padding: 6px 10px; border-radius: 4px; color: var(--bg); background: var(--risk); font: 600 12px/1.2 var(--font-mono); pointer-events: none;
+    }
+    .slide[data-slide-check="auto-fit"]::after { background: var(--accent); }
+  }
+
+  /* ===== CHROME ===== */
+  .deck-progress { position: fixed; top: 0; left: 0; height: 2px; background: var(--accent); z-index: 100; transition: width .3s; pointer-events: none; }
+  .deck-dots {
+    position: fixed; right: clamp(12px, 2vw, 24px); top: 50%; transform: translateY(-50%); z-index: 100;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 6px; width: 32px;
+    max-height: min(70dvh, 560px); overflow-y: auto; border-radius: 10px;
+    background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); transition: width .2s;
+  }
+  .deck-dots:hover, .deck-dots:focus-within { align-items: stretch; width: min(260px, calc(100vw - 32px)); border: 1px solid var(--border); }
+  .deck-dot {
+    display: grid; grid-template-columns: 8px minmax(0,1fr); align-items: center; gap: 0; width: 20px; min-height: 24px;
+    padding: 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text-dim);
+    font: 500 12px/1.2 var(--font-mono); text-align: left; cursor: pointer;
+  }
+  .deck-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; justify-self: center; }
+  .deck-dot-label { max-width: 0; overflow: hidden; opacity: 0; white-space: nowrap; text-overflow: ellipsis; transition: max-width .2s, opacity .2s; }
+  .deck-dots:hover .deck-dot, .deck-dots:focus-within .deck-dot { gap: 10px; width: 100%; }
+  .deck-dots:hover .deck-dot-label, .deck-dots:focus-within .deck-dot-label { max-width: 200px; opacity: 1; }
+  .deck-dot:hover { color: var(--text); }
+  .deck-dot[aria-current="true"] { color: var(--accent); }
+  .deck-dot[aria-current="true"]::before { opacity: 1; transform: scale(1.4); }
+  .deck-dot:focus-visible, .deck-panel__button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .deck-counter, .deck-hints { position: fixed; bottom: clamp(12px, 2vh, 24px); z-index: 100; font: 500 12px var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .deck-counter { right: clamp(16px, 2vw, 28px); }
+  .deck-hints { left: 50%; transform: translateX(-50%); transition: opacity .5s; white-space: nowrap; }
+  .deck-hints.faded { opacity: 0; pointer-events: none; }
+  .deck-overlay { position: fixed; inset: 0; z-index: 200; display: none; place-items: center; padding: 24px; background: rgba(0,0,0,.45); backdrop-filter: blur(4px); }
+  .deck-overlay.open { display: grid; }
+  .deck-panel { width: min(560px, 86vw); max-height: 80dvh; overflow: auto; padding: 16px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-family: var(--font-mono); box-shadow: 0 24px 64px rgba(0,0,0,.25); }
+  .deck-panel:focus { outline: none; }
+  .deck-panel__header { margin: 2px 10px 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+  .deck-panel__button { display: flex; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: 14px/1.3 var(--font-body); text-align: left; cursor: pointer; }
+  /* Accent text on its own tint drops under 4.5:1; the tint carries the state, the text stays --text. */
+  .deck-panel__button:hover, .deck-panel__button[aria-current="true"] { background: var(--accent-dim); color: var(--text); }
+  .deck-panel__number { min-width: 22px; font: 500 12px/1.6 var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .deck-help-row { display: flex; justify-content: space-between; gap: 24px; padding: 7px 10px; font-size: 13px; }
+  .deck-help-row kbd { padding: 2px 8px; border: 1px solid var(--border-bright); border-radius: 4px; font: inherit; }
+
+
+  /* ===== SKIN: Blueprint register ===== */
+  .slide { background-image: linear-gradient(color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px),
+           linear-gradient(90deg, color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px);
+           background-size: 24px 24px; }
+  .slide__hero { font: 600 clamp(44px, 6.4vw, 92px)/1.02 var(--font-display); letter-spacing: -.035em; text-wrap: balance; max-width: 18ch; }
+  .slide__heading { font: 600 clamp(26px, 3.1vw, 44px)/1.1 var(--font-display); letter-spacing: -.015em; text-wrap: balance; max-width: 40ch; }
+  .slide__body { font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; color: var(--text-dim); max-width: 60ch; text-wrap: pretty; }
+  .slide__label { display: flex; align-items: center; gap: 10px; font: 600 clamp(12px, 1.1vw, 14px) var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .slide__label::before { content: ''; width: 28px; height: 2px; background: var(--accent); }
+  .slide__meta { display: flex; flex-wrap: wrap; gap: 24px; padding-top: 16px; border-top: 1px solid var(--border); font: 500 clamp(12px, 1.1vw, 14px) var(--font-mono); color: var(--text-dim); }
+  .slide--title { justify-content: flex-end; }
+  .slide--title .slide__body { max-width: 52ch; }
+
+  /* figure frame + diagram kit at slide scale */
+  .frame { position: relative; background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.5px) 0 0 / 20px 20px, var(--bg);
+           border: 1px solid var(--border); border-radius: 4px; padding: clamp(10px, 1.6vh, 20px); overflow-x: auto; }
+  .ve-svg { display: block; width: 100%; height: auto; max-height: 56dvh; font-family: var(--font-body); }
+  figcaption { margin-top: 10px; font-size: clamp(14px, 1.25vw, 17px); color: var(--text-dim); line-height: 1.4; max-width: 110ch; }
+  figcaption b { font: 600 .9em var(--font-mono); color: var(--text); margin-right: 6px; }
+  .ve-n .sh { fill: url(#ve-node); stroke: var(--border-bright); stroke-width: 2; filter: drop-shadow(0 6px 14px var(--lift)); }
+  .ve-n .lid { fill: var(--node-top); }
+  .ve-n.is-key .sh { fill: color-mix(in srgb, var(--accent) 11%, var(--surface)); stroke: var(--accent); stroke-width: 2.5; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) var(--halo), transparent)); }
+  .ve-n.is-mock .sh { stroke-dasharray: 7 5; }
+  .ve-n.is-risk .sh { stroke: var(--risk); stroke-width: 2.5; fill: color-mix(in srgb, var(--risk) 8%, var(--surface)); }
+  .ve-n text { fill: var(--text); text-anchor: middle; dominant-baseline: central; font-weight: 600; font-size: 24px; }
+  .ve-n .sub { fill: var(--text-dim); font: 500 16px var(--font-mono); }
+  .ve-e { fill: none; stroke: var(--text-dim); stroke-width: 2.5; marker-end: url(#ve-ah); }
+  .ve-e.is-hot { stroke: var(--accent); stroke-width: 3.5; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent)); }
+  .ve-e.is-async { stroke-dasharray: 7 6; }
+  .ve-e.is-risk { stroke: var(--risk); }
+  .ve-el { fill: var(--text-dim); font: 500 18px var(--font-mono); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .ve-el.l { text-anchor: end; } .ve-el.r { text-anchor: start; }
+  .ve-zone { fill: none; stroke: var(--border-bright); stroke-width: 1.5; stroke-dasharray: 6 6; }
+  .ve-zone-l { fill: var(--text-dim); font: 600 15px var(--font-mono); letter-spacing: .06em; }
+  .kind { stroke: none; } .kind.native { fill: var(--info); } .kind.config { fill: var(--warn); } .kind.custom { fill: var(--accent); } .kind.mock { fill: none; stroke: var(--border-bright); stroke-width: 2; stroke-dasharray: 3 3; }
+  .ve-co circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+  .ve-co text { fill: var(--accent); font: 600 17px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+  .legend { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; margin-left: 4px; vertical-align: middle; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; font: 500 .95em var(--font-mono); color: var(--text); }
+  .legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+  .legend .native i { background: var(--info); } .legend .config i { background: var(--warn); } .legend .custom i { background: var(--accent); }
+  .legend .mock i { border: 2px dashed var(--border-bright); }
+
+  /* tables */
+  .table-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.35; }
+  table.grid th { text-align: left; font: 600 clamp(11px, 1vw, 13px) var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); padding: 10px 14px; border-bottom: 1px solid var(--border-bright); background: var(--bg); }
+  table.grid td { padding: clamp(6px, 1.05vh, 11px) 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.grid tr:last-child td { border-bottom: 0; }
+  table.grid td:first-child { font-weight: 600; white-space: nowrap; }
+  table.grid code { font: 500 .9em var(--font-mono); color: var(--text); background: var(--bg); padding: 1px 5px; border-radius: 2px; }
+  table.grid .dim { color: var(--text-dim); }
+  table.grid td.c-native { border-left: 3px solid var(--info); }
+  table.grid td.c-config { border-left: 3px solid var(--warn); }
+  table.grid td.c-custom { border-left: 3px solid var(--accent); }
+  table.grid th.c-native { color: var(--info); } table.grid th.c-config { color: var(--warn); } table.grid th.c-custom { color: var(--accent); }
+
+  @media (max-height: 700px) { .slide { padding-block: 28px; gap: 12px; } .ve-svg { max-height: 50dvh; } figcaption { margin-top: 6px; } }
+  @media (max-height: 600px) { .slide { padding: 20px clamp(24px, 6vw, 64px); gap: 10px; } .slide__label { display: none; } .ve-svg { max-height: 54dvh; }
+                                table.grid td { padding-block: 4px; } table.grid { font-size: 13px; } }
+  @media (max-height: 500px) { .deck-dots { display: none; } figcaption { display: none; } }
+  @media (max-width: 768px) { .frame .ve-svg { min-width: 720px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="ve-ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  <linearGradient id="ve-node" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--node-top)"/><stop offset="1" style="stop-color:var(--surface)"/></linearGradient>
+</defs></svg>
+<div class="deck">
+<section class="slide">
+  <p class="slide__label reveal">Architecture · Telcompany retention review</p>
+  <h2 class="slide__heading reveal">Every layer runs on Databricks. The team writes only the workflow and the writer.</h2>
+  <figure class="reveal"><div class="frame"><svg class="ve-svg" viewBox="0 0 1190 590" role="img" aria-label="Architecture: users reach a Databricks App over SSO; a LangGraph orchestrator checkpoints state in Lakebase, calls models, reads Snowflake and Unity Catalog; both the app and a scheduled Lakeflow Job write to Salesforce through one shared writer that audits to Lakebase."><rect class="ve-zone" x="210" y="18" width="600" height="562" rx="4"/><text class="ve-zone-l" x="224" y="44">DATABRICKS WORKSPACE · ONE BUNDLE (DAB)</text><path class="ve-e " d="M180 268H205V122H232"/><text class="ve-el l" x="222" y="196">SSO</text><path class="ve-e " d="M432 122H552"/><text class="ve-el " x="492" y="112">start</text><path class="ve-e " d="M762 100H900"/><text class="ve-el " x="831" y="90">model calls</text><path class="ve-e " d="M675 168V250"/><text class="ve-el r" x="685" y="214">checkpoint</text><path class="ve-e is-async" d="M762 132H820V242H900"/><text class="ve-el " x="860" y="232">SQL</text><path class="ve-e " d="M762 150H800V382H900"/><text class="ve-el " x="850" y="372">features</text><path class="ve-e is-hot" d="M572 168V470"/><text class="ve-el l" x="562" y="410">approved Tasks</text><path class="ve-e is-hot" d="M432 516H552"/><text class="ve-el " x="492" y="506">MQO batch</text><path class="ve-e is-hot" d="M762 516H900"/><text class="ve-el " x="831" y="506">upsert</text><path class="ve-e is-async" d="M700 470V354"/><text class="ve-el r" x="710" y="416">audit</text><g class="ve-n" transform="translate(10 222)"><rect class="sh" width="170" height="92" rx="4"/><text x="85.0" y="34.0">RevOps users</text><text class="sub" x="85.0" y="64.0">25 → 250 · SSO</text></g><g class="ve-n" transform="translate(232 76)"><rect class="sh" width="200" height="92" rx="4"/><rect class="kind native" x="10" y="10" width="14" height="14" rx="2"/><text x="100.0" y="34.0">Databricks App</text><text class="sub" x="100.0" y="64.0">UI + operator view</text></g><g class="ve-n is-key" transform="translate(552 76)"><rect class="sh" width="210" height="92" rx="4"/><rect class="kind custom" x="10" y="10" width="14" height="14" rx="2"/><text x="105.0" y="34.0">Orchestrator</text><text class="sub" x="105.0" y="64.0">LangGraph steps</text></g><g class="ve-n" transform="translate(600 250)"><path class="sh" d="M0 12V92A75.0 12 0 0 0 150 92V12"/><ellipse class="sh lid" cx="75.0" cy="12" rx="75.0" ry="12"/><rect class="kind native" x="10" y="22" width="14" height="14" rx="2"/><text x="75.0" y="54.0">Lakebase</text><text class="sub" x="75.0" y="78.0">state · audit</text></g><g class="ve-n" transform="translate(900 54)"><rect class="sh" width="280" height="92" rx="4"/><rect class="kind native" x="10" y="10" width="14" height="14" rx="2"/><text x="140.0" y="34.0">Models</text><text class="sub" x="140.0" y="64.0">Claude · churn · RAG</text></g><g class="ve-n is-mock" transform="translate(900 196)"><rect class="sh" width="280" height="92" rx="4"/><rect class="kind mock" x="10" y="10" width="14" height="14" rx="2"/><text x="140.0" y="34.0">Snowflake</text><text class="sub" x="140.0" y="64.0">contract · billing</text></g><g class="ve-n" transform="translate(900 336)"><rect class="sh" width="280" height="92" rx="4"/><rect class="kind native" x="10" y="10" width="14" height="14" rx="2"/><text x="140.0" y="34.0">Unity Catalog</text><text class="sub" x="140.0" y="64.0">usage features</text></g><g class="ve-n" transform="translate(232 470)"><rect class="sh" width="200" height="92" rx="4"/><rect class="kind config" x="10" y="10" width="14" height="14" rx="2"/><text x="100.0" y="34.0">Lakeflow Job</text><text class="sub" x="100.0" y="64.0">MQO · scheduled</text></g><g class="ve-n is-key" transform="translate(552 470)"><rect class="sh" width="210" height="92" rx="4"/><rect class="kind custom" x="10" y="10" width="14" height="14" rx="2"/><text x="105.0" y="34.0">SF writer</text><text class="sub" x="105.0" y="64.0">1 identity · audit</text></g><g class="ve-n is-mock" transform="translate(900 470)"><rect class="sh" width="280" height="92" rx="4"/><rect class="kind mock" x="10" y="10" width="14" height="14" rx="2"/><text x="140.0" y="34.0">Salesforce</text><text class="sub" x="140.0" y="64.0">Task · MQO__c</text></g></svg></div><figcaption><b>Fig. 1</b>Users never open the workspace. Both write paths (hot) meet in one writer. <span class="legend"><span class="native"><i></i>native</span><span class="config"><i></i>configured</span><span class="custom"><i></i>custom code</span><span class="mock"><i></i>mock in this demo</span></span></figcaption></figure>
+</section>
+<section class="slide">
+  <p class="slide__label reveal">Native · configured · custom</p>
+  <h2 class="slide__heading reveal">The platform supplies hosting, state, models and governance. The team owns about 2,400 lines of Python.</h2>
+  
+<div class="table-scroll reveal"><table class="grid">
+  <thead><tr><th>Layer</th><th class="c-native">Native</th><th class="c-config">Configured (DAB)</th><th class="c-custom">Custom code</th></tr></thead>
+  <tbody>
+    <tr><td>UI + access</td><td class="c-native">Databricks Apps, SSO gateway</td><td class="c-config">group <code>CAN_USE</code>, app resources</td><td class="c-custom">React UI · group check (100 lines)</td></tr>
+    <tr><td>Orchestration + state</td><td class="c-native">Lakebase Postgres</td><td class="c-config">project, 2 databases</td><td class="c-custom">LangGraph workflow (680 lines)</td></tr>
+    <tr><td>Models</td><td class="c-native">Foundation Model API, Model Serving, UC registry</td><td class="c-config">endpoint, <code>@champion</code> alias</td><td class="c-custom">prompts + Pydantic schemas</td></tr>
+    <tr><td>Policy retrieval</td><td class="c-native">Vector Search, managed embeddings</td><td class="c-config">Delta-sync index</td><td class="c-custom">query builder</td></tr>
+    <tr><td>Data access</td><td class="c-native">Unity Catalog, SQL warehouse</td><td class="c-config">grants task</td><td class="c-custom">Snowflake adapter <span class="dim">(mock)</span></td></tr>
+    <tr><td>Validation gate</td><td class="c-native dim">—</td><td class="c-config dim">—</td><td class="c-custom">3 checks (~55 lines)</td></tr>
+    <tr><td>Salesforce writer</td><td class="c-native dim">—</td><td class="c-config">secret scope, service principal</td><td class="c-custom">SalesforceWriter (280 lines, shared)</td></tr>
+    <tr><td>Schedule + operations</td><td class="c-native">Lakeflow Jobs, MLflow Tracing</td><td class="c-config">paused schedule, experiment</td><td class="c-custom">MQO script · operator view</td></tr>
+  </tbody>
+</table></div>
+</section>
+</div>
+
+<script>
+  // ===== DELIVERY CHECK (copy as is) =====
+  function autoFit() {
+    document.querySelectorAll('.slide__kpi-val').forEach(function(el) {
+      if (el.scrollWidth > el.clientWidth) {
+        el.style.transform = 'scale(' + el.clientWidth / el.scrollWidth + ')'; el.style.transformOrigin = 'left top';
+        el.closest('.slide').setAttribute('data-auto-fit', 'KPI value');
+      }
+    });
+    document.querySelectorAll('.slide--quote blockquote').forEach(function(el) {
+      var len = el.textContent.trim().length;
+      if (len > 150) {
+        el.style.fontSize = Math.max(16, Math.round(parseFloat(getComputedStyle(el).fontSize) * Math.max(.5, 150 / len))) + 'px';
+        el.closest('.slide').setAttribute('data-auto-fit', 'quote');
+      }
+    });
+  }
+  function checkSlideOverflow() {
+    var failures = [];
+    document.querySelectorAll('.slide').forEach(function(slide, i) {
+      var excess = Math.ceil(slide.scrollHeight - slide.clientHeight), fit = slide.getAttribute('data-auto-fit');
+      if (excess > 1 || fit) {
+        slide.setAttribute('data-slide-check', excess > 1 ? 'overflow' : 'auto-fit');
+        slide.setAttribute('data-slide-check-label', excess > 1 ? 'OVERFLOW — split or reduce (' + excess + 'px)' : 'AUTO-FIT USED — review budget (' + fit + ')');
+        failures.push('Slide ' + (i + 1) + ': ' + (excess > 1 ? 'vertical overflow ' + excess + 'px' : 'autoFit: ' + fit));
+      } else {
+        slide.removeAttribute('data-slide-check'); slide.removeAttribute('data-slide-check-label');
+      }
+    });
+    if (failures.length) console.error('Slide delivery check failed. ' + failures.join(' | ') + '. Split or reduce content; autoFit is only a safety net.');
+    else console.info('Slide delivery check passed: no vertical overflow or autoFit fallback.');
+    return failures;
+  }
+  function finishSlideRender() {
+    autoFit();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(function() { requestAnimationFrame(checkSlideOverflow); });
+  }
+
+  // ===== ENGINE (copy as is) =====
+  function SlideEngine() {
+    this.deck = document.querySelector('.deck');
+    this.slides = [].slice.call(document.querySelectorAll('.slide'));
+    this.current = 0; this.total = this.slides.length;
+    this.storeKey = ['visual-explainer:slide-deck', location.pathname, document.title, this.total].join(':');
+    this.buildChrome(); this.bindEvents(); this.observe(); this.restore(); this.update();
+  }
+  SlideEngine.prototype.titleOf = function(i) {
+    var el = this.slides[i].querySelector('.slide__hero,.slide__heading,blockquote');
+    var t = el ? el.textContent.trim().replace(/\s+/g, ' ') : 'Slide ' + (i + 1);
+    return t.length > 58 ? t.slice(0, 56) + '…' : t;
+  };
+  SlideEngine.prototype.make = function(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+  SlideEngine.prototype.buildChrome = function() {
+    var self = this;
+    this.bar = document.body.appendChild(this.make('div', 'deck-progress'));
+    var dots = this.make('nav', 'deck-dots'); dots.setAttribute('aria-label', 'Slide navigation');
+    this.slides.forEach(function(_, i) {
+      var title = self.titleOf(i), d = self.make('button', 'deck-dot');
+      d.type = 'button'; d.setAttribute('aria-label', 'Go to slide ' + (i + 1) + ': ' + title);
+      d.appendChild(self.make('span', 'deck-dot-label', title)); d.onclick = function() { self.goTo(i); };
+      dots.appendChild(d);
+    });
+    document.body.appendChild(dots); this.dots = [].slice.call(dots.children);
+    this.counter = document.body.appendChild(this.make('div', 'deck-counter')); this.counter.setAttribute('aria-live', 'polite');
+    this.hints = document.body.appendChild(this.make('div', 'deck-hints', '← → · O outline · ? help'));
+    this.hintTimer = setTimeout(function() { self.hints.classList.add('faded'); }, 4500);
+    this.overlay = this.make('div', 'deck-overlay'); this.overlay.setAttribute('aria-hidden', 'true');
+    this.panel = this.make('div', 'deck-panel'); this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-modal', 'true'); this.panel.tabIndex = -1;
+    this.overlay.appendChild(this.panel); document.body.appendChild(this.overlay);
+    this.overlay.addEventListener('click', function(e) { if (e.target === self.overlay) self.closeOverlay(); });
+  };
+  SlideEngine.prototype.openOverlay = function(mode) {
+    var self = this, title = mode === 'help' ? 'Keyboard' : 'Outline';
+    this.panel.replaceChildren(this.make('div', 'deck-panel__header', title)); this.panel.setAttribute('aria-label', title);
+    if (mode === 'help') {
+      [['next', '→ / ↓ / Space'], ['previous', '← / ↑'], ['first / last', 'Home / End'], ['outline', 'O'], ['help', '?'], ['close', 'Esc']].forEach(function(r) {
+        var row = self.make('div', 'deck-help-row'); row.append(self.make('span', '', r[0]), self.make('kbd', '', r[1])); self.panel.appendChild(row);
+      });
+    } else {
+      this.slides.forEach(function(_, i) {
+        var b = self.make('button', 'deck-panel__button'); b.type = 'button';
+        if (i === self.current) b.setAttribute('aria-current', 'true');
+        b.append(self.make('span', 'deck-panel__number', String(i + 1)), self.make('span', '', self.titleOf(i)));
+        b.onclick = function() { self.goTo(i); self.closeOverlay(); }; self.panel.appendChild(b);
+      });
+    }
+    this.lastFocus = document.activeElement; this.overlay.classList.add('open'); this.overlay.setAttribute('aria-hidden', 'false'); this.panel.focus(); this.fadeHints();
+  };
+  SlideEngine.prototype.closeOverlay = function() {
+    this.overlay.classList.remove('open'); this.overlay.setAttribute('aria-hidden', 'true');
+    if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+  };
+  SlideEngine.prototype.bindEvents = function() {
+    var self = this;
+    document.addEventListener('keydown', function(e) {
+      if (e.target.closest('.diagram-shell,.fig-scroll,.table-scroll,.code-scroll,input,textarea,select,[contenteditable]')) return;
+      var open = self.overlay.classList.contains('open');
+      if (e.key === 'Escape' && open) { e.preventDefault(); self.closeOverlay(); return; }
+      if (e.key === 'o' || e.key === 'O' || e.key === '?') { e.preventDefault(); open ? self.closeOverlay() : self.openOverlay(e.key === '?' ? 'help' : 'outline'); return; }
+      if (open) return;
+      if (['ArrowDown', 'ArrowRight', ' ', 'PageDown'].indexOf(e.key) > -1) { e.preventDefault(); self.goTo(self.current + 1); }
+      else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) > -1) { e.preventDefault(); self.goTo(self.current - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); self.goTo(0); }
+      else if (e.key === 'End') { e.preventDefault(); self.goTo(self.total - 1); }
+      self.fadeHints();
+    });
+    addEventListener('hashchange', function() { var i = self.fromHash(); if (i !== null && i !== self.current) self.goTo(i); });
+    var y0;
+    this.deck.addEventListener('touchstart', function(e) { y0 = e.touches[0].clientY; }, { passive: true });
+    this.deck.addEventListener('touchend', function(e) { var dy = y0 - e.changedTouches[0].clientY; if (Math.abs(dy) > 50) self.goTo(self.current + (dy > 0 ? 1 : -1)); });
+  };
+  SlideEngine.prototype.fromHash = function() { var m = /^#(?:slide-)?(\d+)$/.exec(location.hash); var i = m ? +m[1] - 1 : -1; return i >= 0 && i < this.total ? i : null; };
+  SlideEngine.prototype.restore = function() {
+    var i = this.fromHash();
+    if (i === null) { try { var j = parseInt(localStorage.getItem(this.storeKey), 10); if (j > 0 && j < this.total) i = j; } catch (e) {} }
+    if (i) { var self = this; this.current = i; setTimeout(function() { self.slides[i].scrollIntoView({ block: 'start', behavior: 'instant' }); }, 60); }
+  };
+  SlideEngine.prototype.observe = function() {
+    var self = this, obs = new IntersectionObserver(function(entries) {
+      entries.forEach(function(en) { if (en.isIntersecting) { en.target.classList.add('visible'); self.current = self.slides.indexOf(en.target); self.update(); } });
+    }, { threshold: .5 });
+    this.slides.forEach(function(s) { obs.observe(s); });
+  };
+  SlideEngine.prototype.goTo = function(i) { this.slides[Math.max(0, Math.min(i, this.total - 1))].scrollIntoView({ behavior: 'smooth' }); };
+  SlideEngine.prototype.update = function() {
+    var c = this.current, pct = Math.round((c + 1) / this.total * 100);
+    this.bar.style.width = pct + '%';
+    this.dots.forEach(function(d, i) { i === c ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current'); });
+    this.counter.textContent = (c + 1) + ' / ' + this.total + ' · ' + pct + '%';
+    // file:// pages throw on replaceState and storage can be blocked; keep the two independent.
+    try { history.replaceState(null, '', '#slide-' + (c + 1)); } catch (e) {}
+    try { localStorage.setItem(this.storeKey, String(c)); } catch (e) {}
+  };
+  SlideEngine.prototype.fadeHints = function() { clearTimeout(this.hintTimer); this.hints.classList.add('faded'); };
+
+  new SlideEngine();
+  finishSlideRender();
+</script>
+</body>
+</html>
