@@ -22,6 +22,9 @@ from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 
+import os, sys  # noqa: E401
+sys.path.insert(0, os.path.dirname(os.getcwd()))  # make src/ importable (job tasks run with cwd = this script's folder)
+
 from telcompany_core.jobparams import params
 
 p = params("catalog", "schema", "churn_endpoint", "experiment_path")

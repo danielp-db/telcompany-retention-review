@@ -5,6 +5,9 @@ from __future__ import annotations
 
 from databricks.sdk import WorkspaceClient
 
+import os, sys  # noqa: E401
+sys.path.insert(0, os.path.dirname(os.getcwd()))  # make src/ importable (job tasks run with cwd = this script's folder)
+
 from telcompany_core import Lakebase
 from telcompany_core.demo_db import (
     MOCK_SF_DDL, WORKFLOW_DDL, grant_mock_sf_db, grant_workflow_db, seed_mock_sf)

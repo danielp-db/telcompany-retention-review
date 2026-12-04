@@ -1,0 +1,12 @@
+# Runtime dependencies for the retention-review app (installed by Databricks Apps at deploy time).
+fastapi==0.162.5
+uvicorn==0.54.0
+pydantic-settings==2.16.2
+databricks-sdk==0.167.0
+databricks-langchain==0.22.0
+langgraph==1.2.21
+langgraph-checkpoint-postgres==3.2.0
+mlflow==3.18.0
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.3
+requests==2.34.2

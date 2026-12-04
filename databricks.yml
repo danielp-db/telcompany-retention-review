@@ -6,32 +6,11 @@ include:
   # Optional, gitignored: per-workspace overrides (host, profile, catalog). See local/README.md.
   - local/*.yml
 
-# Two apx apps (React + FastAPI) live in ./apps. `scripts/build_app.sh` runs
-# `apx build` and vendors the shared telcompany_core wheel into each app's .build,
-# which is the app's source_code_path.
+# Everything deploys straight from files: both apps run from ./src (prebuilt UI included),
+# and the jobs run the scripts in ./src/setup and ./src/jobs. No build step.
 sync:
-  include:
-    - apps/retention-review/.build
-    - apps/mock-salesforce/.build
-    - libs/telcompany_core/dist
   exclude:
-    - apps/*/node_modules
-    - apps/*/.venv
-    - apps/*/src
-    - libs/telcompany_core/.venv
     - docs
-
-artifacts:
-  telcompany_core:
-    type: whl
-    path: ./libs/telcompany_core
-    build: uv build --wheel
-  retention_review:
-    path: ./apps/retention-review
-    build: ../../scripts/build_app.sh
-  mock_salesforce:
-    path: ./apps/mock-salesforce
-    build: ../../scripts/build_app.sh
 
 variables:
   catalog:

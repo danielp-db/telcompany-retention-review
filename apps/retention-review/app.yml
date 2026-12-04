@@ -1,1 +1,0 @@
-command: ["uvicorn", "telcompany_retention_review.backend.app:app", "--workers", "2"]

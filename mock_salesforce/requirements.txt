@@ -1,0 +1,8 @@
+# Runtime dependencies for the mock Salesforce app (installed by Databricks Apps at deploy time).
+fastapi==0.162.5
+uvicorn==0.54.0
+pydantic-settings==2.16.2
+python-multipart==0.0.33
+databricks-sdk==0.167.0
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.3

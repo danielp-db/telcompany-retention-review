@@ -4,7 +4,7 @@ resources:
     retention_review:
       name: telcompany-retention-review
       description: "Telcompany Revenue Ops retention review: governed agentic workflow with approvals, Salesforce write-back and operator view."
-      source_code_path: ../apps/retention-review/.build
+      source_code_path: ../src
       user_api_scopes:
         - sql:read   # any declared scope enables user authorization; the token also carries the default iam.current-user:read used for group checks
       config:
@@ -92,7 +92,7 @@ resources:
     mock_salesforce:
       name: telcompany-mock-salesforce
       description: "MOCK Salesforce sandbox: Salesforce-shaped REST API (Task, MQO__c, Prospect__c) on Lakebase + record browser."
-      source_code_path: ../apps/mock-salesforce/.build
+      source_code_path: ../mock_salesforce
       config:
         command: ["uvicorn", "telcompany_mock_salesforce.backend.app:app", "--workers", "2"]
         env:

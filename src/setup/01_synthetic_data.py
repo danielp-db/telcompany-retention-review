@@ -19,6 +19,9 @@ import numpy as np
 import pandas as pd
 from pyspark.sql import SparkSession
 
+import os, sys  # noqa: E401
+sys.path.insert(0, os.path.dirname(os.getcwd()))  # make src/ importable (job tasks run with cwd = this script's folder)
+
 from telcompany_core.jobparams import params
 
 p = params("catalog", "schema", "sf_schema")

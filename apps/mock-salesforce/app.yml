@@ -1,1 +1,0 @@
-command: ["uvicorn", "telcompany_mock_salesforce.backend.app:app", "--workers", "2"]

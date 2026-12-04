@@ -1,18 +1,17 @@
 # Third-party dependency audit
 
-This repository ships three distributables:
+This branch ships two Databricks Apps and a set of jobs, deployed straight from files:
 
-- **`apps/retention-review/`**: the business-user app (FastAPI + LangGraph backend, React/Vite frontend).
-- **`apps/mock-salesforce/`**: the mock Salesforce sandbox app (FastAPI backend, React/Vite frontend).
-- **`libs/telcompany_core/`**: shared Python library used by both apps and the jobs.
+- **`src/`**: the retention-review app, the shared `telcompany_core` library and the job scripts. Python dependencies are pinned in `src/requirements.txt`.
+- **`mock_salesforce/`**: the mock Salesforce sandbox app. Python dependencies are pinned in `mock_salesforce/requirements.txt`.
 
-Nothing is vendored. Exact resolved versions are pinned in the lockfiles (`*/uv.lock`, `apps/*/bun.lock`). Versions below are what the lockfiles resolved when this audit was taken.
+Python packages are installed from PyPI at deploy time; none is vendored. **Each app's `__dist__/` folder holds a prebuilt frontend bundle** that includes compiled code from the npm *runtime* packages listed below. *Build* packages were used only to produce the bundle and are not shipped. Versions below are the pinned or resolved versions.
 
 **License summary.** All direct dependencies are permissive (MIT / BSD-3-Clause / ISC / Apache-2.0) **except `psycopg` and `psycopg-pool`, which are LGPL-3.0**. They are used unmodified as dynamically installed libraries, not copied or modified in this repository.
 
-> **Reproduce.** Python: `uv run --with pip-licenses pip-licenses` inside each app/lib folder. Frontend: `npx license-checker --summary` inside each app folder after `bun install`.
+> **Reproduce.** Python: `pip install -r <app>/requirements.txt pip-licenses && pip-licenses`. Frontend: on `main`, `npx license-checker --summary` inside each app folder after `bun install`.
 
-## apps/retention-review: Python
+## src/ (retention-review app + shared library): Python
 
 | Package | Constraint | Resolved | License |
 |---|---|---|---|
@@ -27,7 +26,7 @@ Nothing is vendored. Exact resolved versions are pinned in the lockfiles (`*/uv.
 | `psycopg` | `[binary]>=3.2` | 3.3.9 | LGPL-3.0-only |
 | `psycopg-pool` | `>=3.2` | 3.3.3 | LGPL-3.0-only |
 
-## apps/mock-salesforce: Python
+## mock_salesforce/: Python
 
 | Package | Constraint | Resolved | License |
 |---|---|---|---|
@@ -39,7 +38,7 @@ Nothing is vendored. Exact resolved versions are pinned in the lockfiles (`*/uv.
 | `psycopg` | `[binary]>=3.2` | 3.3.9 | LGPL-3.0-only |
 | `psycopg-pool` | `>=3.2` | 3.3.3 | LGPL-3.0-only |
 
-## libs/telcompany_core: Python
+## telcompany_core (shared library, also used by the jobs): Python
 
 | Package | Constraint | Resolved | License |
 |---|---|---|---|
@@ -57,7 +56,7 @@ Nothing is vendored. Exact resolved versions are pinned in the lockfiles (`*/uv.
 | `databricks-sdk` | `>=0.81.0` | Apache-2.0 |
 | `psycopg[binary]` / `psycopg-pool` | `>=3.2` | LGPL-3.0 |
 
-## apps/retention-review: frontend (npm)
+## retention-review prebuilt UI (npm)
 
 | Package | Type | Resolved | License |
 |---|---|---|---|
@@ -94,7 +93,7 @@ Nothing is vendored. Exact resolved versions are pinned in the lockfiles (`*/uv.
 | `typescript` | build | 5.9.3 | Apache-2.0 |
 | `vite` | build | 8.3.8 | MIT |
 
-## apps/mock-salesforce: frontend (npm)
+## mock Salesforce prebuilt UI (npm)
 
 | Package | Type | Resolved | License |
 |---|---|---|---|

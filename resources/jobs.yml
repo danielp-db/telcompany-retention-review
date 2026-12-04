@@ -29,7 +29,6 @@ resources:
               - databricks-sdk>=0.81.0
               - psycopg[binary]>=3.2
               - psycopg-pool>=3.2
-              - ../libs/telcompany_core/dist/*.whl
       tasks:
         - task_key: synthetic_data
           environment_key: setup
@@ -92,12 +91,11 @@ resources:
               - databricks-sdk>=0.81.0
               - psycopg[binary]>=3.2
               - psycopg-pool>=3.2
-              - ../libs/telcompany_core/dist/*.whl
       tasks:
         - task_key: create_mqos
           environment_key: mqo
           spark_python_task:
-            python_file: ../jobs/mqo_batch.py
+            python_file: ../src/jobs/mqo_batch.py
             parameters: ["--catalog={{job.parameters.catalog}}", "--schema={{job.parameters.schema}}", "--secret_scope={{job.parameters.secret_scope}}", "--mock_sf_app={{job.parameters.mock_sf_app}}", "--lakebase_endpoint={{job.parameters.lakebase_endpoint}}", "--experiment_path={{job.parameters.experiment_path}}", "--batch_size={{job.parameters.batch_size}}", "--job_run_id={{job.parameters.job_run_id}}", "--job_id={{job.parameters.job_id}}"]
 
     reset:
@@ -117,7 +115,6 @@ resources:
               - databricks-sdk>=0.81.0
               - psycopg[binary]>=3.2
               - psycopg-pool>=3.2
-              - ../libs/telcompany_core/dist/*.whl
       tasks:
         - task_key: regenerate_data
           environment_key: reset

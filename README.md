@@ -32,22 +32,28 @@ The architecture decks are in [`docs/`](docs/): `architecture-deck.html` (6 slid
 
 ## Repository layout
 
+> **This is the `demo` branch: no build step.** The bundle points straight at files. Both apps deploy from plain Python folders, with their React UI already built (`__dist__/`), and the jobs run plain Python scripts. The full development setup lives on `main`: apx projects, UI source, lockfiles and the build scripts.
+
 ```
-databricks.yml              bundle, variables, dev target
-resources/                  apps.yml · foundation.yml (schemas, volume, experiment, Lakebase) · jobs.yml
-apps/retention-review/      business-user app (apx: FastAPI + React)
-apps/mock-salesforce/       mock Salesforce sandbox app
-libs/telcompany_core/       shared library: SnowflakeClient, sf_writer, audit, tracing, Lakebase
-src/setup/                  setup + reset job tasks (synthetic data, model, index, Lakebase DDL, grants)
-jobs/mqo_batch.py           scheduled MQO batch
-scripts/                    bootstrap.sh (secrets), build_app.sh (apx build + vendored wheel)
-docs/                       architecture decks
-local/                      your per-workspace overrides (gitignored, see local/README.md)
+databricks.yml                 bundle, variables, dev target
+resources/                     apps.yml · foundation.yml (schemas, volume, experiment, Lakebase) · jobs.yml
+src/                           retention-review app source + shared library + job scripts
+  requirements.txt               app dependencies (installed by Databricks Apps)
+  telcompany_retention_review/   FastAPI + LangGraph backend, prebuilt UI in __dist__/
+  telcompany_core/               shared library: SnowflakeClient, sf_writer, audit, tracing, Lakebase
+  setup/                         setup + reset job tasks (synthetic data, model, index, Lakebase DDL, grants)
+  jobs/mqo_batch.py              scheduled MQO batch
+mock_salesforce/               mock Salesforce app source (self-contained)
+  requirements.txt
+  telcompany_mock_salesforce/    FastAPI backend, prebuilt UI in __dist__/
+scripts/bootstrap.sh           one-time secret scope setup
+docs/                          architecture decks (not deployed)
+local/                         your per-workspace overrides (gitignored, see local/README.md)
 ```
 
 ## Prerequisites
 
-**Tools:** Databricks CLI (tested with v1.18), [`uv`](https://docs.astral.sh/uv/), [`bun`](https://bun.sh/) and [`apx`](https://github.com/databricks-solutions/apx).
+**Tools:** the Databricks CLI (tested with v1.18). Nothing else: no Python, Node or build tools needed locally.
 
 **Workspace:**
 - Unity Catalog with a catalog you can create schemas in
@@ -84,7 +90,7 @@ Optional variables, with defaults in `databricks.yml`: `schema`, `sf_schema`, `l
 # 1. One-time: secret scope with the writer SP's OAuth secret + mock Salesforce client creds (idempotent)
 PROFILE=<your-profile> SP_ID=<writer SP SCIM id> SP_APP_ID=<writer SP application id> ./scripts/bootstrap.sh
 
-# 2. Build both apps + the shared wheel and deploy everything
+# 2. Upload the files and create/update every resource (no build step)
 databricks bundle deploy
 
 # 3. Create data, churn model + endpoint, offer-policy index, Lakebase DDL and grants
@@ -116,7 +122,8 @@ The churn endpoint scales to zero, so the first request after idle can take a fe
 
 ## Notes
 
-- **Lockfiles** point at public PyPI and npm. If your `uv`/`bun` config uses a private mirror, the next local build rewrites the URLs. Run `PYPI_MIRROR=<url> NPM_MIRROR=<url> ./scripts/publicize_locks.sh` before committing.
+- **Shared code.** The jobs import `telcompany_core` from `src/`. Each job script adds `src/` to `sys.path` because serverless tasks run with the working directory set to the script's folder. The mock Salesforce app keeps its own copy of the small Lakebase helper (`backend/lakebase.py`) so its folder is self-contained.
+- **Changing the UI.** Edit and rebuild on `main` (`apx build`), then copy the new `__dist__/` here.
 - **One app worker** (`--workers 1`) is deliberate. The LangGraph runner resumes pending runs on startup and must not double-execute them.
 - **Approver check.** `TC_REQUIRE_DIFFERENT_APPROVER` is `false` so one presenter can request and approve. Set it to `true` to enforce separation of duties.
 
